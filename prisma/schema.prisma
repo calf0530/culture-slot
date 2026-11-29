@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// 공연 · 전시 아이템 (공공데이터에서 수집)
+model Performance {
+  id           Int       @id @default(autoincrement())
+  externalId   String    @unique            // 상세 URL의 pSeq 값. 중복 수집 방지용
+  title        String
+  dtype        String?                      // 수집 시 사용한 분류 (연극, 뮤지컬, 전시 ...)
+  eventSite    String?                      // 장소
+  startDate    DateTime?
+  endDate      DateTime?
+  rawPeriod    String?                      // "20261119 ~ 20261122" 원본 보존
+  contactPoint String?
+  url          String?
+  imageUrl     String?
+  description  String?
+  createdAt    DateTime  @default(now())
+
+  slotItems SlotItem[]
+
+  @@index([dtype])
+  @@index([startDate, endDate])
+}
+
+/// 메인 화면의 노출 자리
+model Slot {
+  id        Int      @id @default(autoincrement())
+  name      String
+  position  Int                              // 메인에서 몇 번째 자리인가
+  layout    String   @default("carousel")    // banner | carousel | grid
+  startAt   DateTime                         // 노출 시작
+  endAt     DateTime                         // 노출 종료
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  items SlotItem[]
+
+  @@index([position, startAt, endAt])
+}
+
+/// 슬롯에 담긴 아이템
+model SlotItem {
+  id            Int @id @default(autoincrement())
+  slotId        Int
+  performanceId Int
+  sortOrder     Int                          // 슬롯 안에서의 순서 (드래그로 변경)
+
+  slot        Slot        @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  performance Performance @relation(fields: [performanceId], references: [id])
+
+  @@unique([slotId, performanceId])
+  @@index([slotId, sortOrder])
+}
